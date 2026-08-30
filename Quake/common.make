@@ -255,6 +255,10 @@ OBJS := strlcat.o \
 	menu.o \
 	sbar.o \
 	view.o \
+	vr_openxr.o \
+	vr_input.o \
+	vr_weapon.o \
+	vr_ui.o \
 	wad.o \
 	cmd.o \
 	common.o \

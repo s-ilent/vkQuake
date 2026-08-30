@@ -76,7 +76,7 @@ CFLAGS += $(shell pkg-config --cflags opusfile)
 CODECLIBS += $(shell pkg-config --libs opusfile)
 endif
 
-COMMON_LIBS:= -lm -lpthread
+COMMON_LIBS:= -lm -lpthread -lopenxr_loader
 
 ifneq ($(HOST_OS),darwin)
 COMMON_LIBS+= -lvulkan
