@@ -1075,8 +1075,10 @@ static void GL_InitDevice (void)
 	vkGetPhysicalDeviceProperties (vulkan_physical_device, &vulkan_globals.device_properties);
 
 	qboolean driver_properties_available = false;
+#if defined(VK_KHR_present_wait2)
 	qboolean present_id = false;
 	qboolean present_wait = false;
+#endif
 	uint32_t device_extension_count;
 	err = vkEnumerateDeviceExtensionProperties (vulkan_physical_device, NULL, &device_extension_count, NULL);
 
@@ -1336,13 +1338,6 @@ static void GL_InitDevice (void)
 		CHAIN_PNEXT (device_create_info_next, acceleration_structure_features);
 		CHAIN_PNEXT (device_create_info_next, ray_query_features);
 	}
-#if defined(VK_KHR_present_wait)
-	if (vulkan_globals.present_wait)
-	{
-		CHAIN_PNEXT (device_create_info_next, present_id_features);
-		CHAIN_PNEXT (device_create_info_next, present_wait_features);
-	}
-#endif
 	device_create_info.queueCreateInfoCount = 1;
 	device_create_info.pQueueCreateInfos = &queue_create_info;
 	device_create_info.enabledExtensionCount = numEnabledExtensions;
