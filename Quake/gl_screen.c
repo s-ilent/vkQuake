@@ -26,6 +26,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "quakedef.h"
 
 #include "cfgfile.h"
+#include "vr.h"
 
 #include <setjmp.h>
 
@@ -1516,6 +1517,12 @@ void SCR_UpdateScreen (qboolean use_tasks)
 		}
 	}
 
+	if (vr_enabled.value)
+	{
+		VR_BeginFrame ();
+		VR_UpdatePosesAndInput ();
+	}
+
 	if (vid.recalc_refdef)
 		SCR_CalcRefdef ();
 
@@ -1564,6 +1571,11 @@ void SCR_UpdateScreen (qboolean use_tasks)
 		SCR_DrawGUI (NULL);
 		SCR_DrawDone (NULL);
 		GL_EndRendering (false, true);
+	}
+
+	if (vr_enabled.value)
+	{
+		VR_EndFrame ();
 	}
 
 	in_update_screen = false;

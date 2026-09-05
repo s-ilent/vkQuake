@@ -25,6 +25,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // rights reserved.
 
 #include "quakedef.h"
+#include "vr.h"
 
 extern cvar_t cl_maxpitch; // johnfitz -- variable pitch clamping
 extern cvar_t cl_minpitch; // johnfitz -- variable pitch clamping
@@ -512,16 +513,25 @@ void CL_SendMove (const usercmd_t *cmd)
 		else
 			MSG_WriteFloat (&buf, cl.mtime[0]); // so server can get ping times
 
+		vec3_t send_angles;
+		VectorCopy (cl.viewangles, send_angles);
+		if (vr_enabled.value && vr_state.controllers[1].active)
+		{
+			VectorCopy (vr_state.controllers[1].orientation, send_angles);
+		}
+
 		for (i = 0; i < 3; i++)
+		{
 			// johnfitz -- 16-bit angles for PROTOCOL_FITZQUAKE
 			// spike -- nq+bjp3 use 8bit angles. all other supported protocols use 16bit ones.
 			// spike -- proquake servers bump client->server angles up to at least 16bit. this is safe because it only happens when both client+server advertise
 			// it, and because it never actually gets recorded into demos anyway. spike -- predinfo also always means 16bit angles, even if for some reason the
 			// server doesn't advertise proquake (like dp).
 			if (cl.protocol == PROTOCOL_NETQUAKE && !NET_QSocketGetProQuakeAngleHack (cls.netcon) && !(cl.protocol_pext2 & PEXT2_PREDINFO))
-				MSG_WriteAngle (&buf, cl.viewangles[i], cl.protocolflags);
+				MSG_WriteAngle (&buf, send_angles[i], cl.protocolflags);
 			else
-				MSG_WriteAngle16 (&buf, cl.viewangles[i], cl.protocolflags);
+				MSG_WriteAngle16 (&buf, send_angles[i], cl.protocolflags);
+		}
 		// johnfitz
 
 		MSG_WriteShort (&buf, cmd->forwardmove);

@@ -24,6 +24,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "quakedef.h"
 #include "tasks.h"
 #include "atomics.h"
+#include "vr.h"
 
 int r_visframecount; // bumped when going to a new PVS
 int r_framecount;	 // used for dlight push checking
@@ -327,13 +328,73 @@ static void GL_FrustumMatrix (float matrix[16], float fovx, float fovy)
 	matrix[3 * 4 + 2] = (n * f) / (f - n);
 }
 
+void GL_FrustumMatrix_VR (float matrix[16], float leftTan, float rightTan, float upTan, float downTan, float n, float f)
+{
+	const float w = 2.0f / (rightTan - leftTan);
+	const float h = 2.0f / (upTan - downTan);
+	const float x = (rightTan + leftTan) / (rightTan - leftTan);
+	const float y = (upTan + downTan) / (upTan - downTan);
+
+	memset (matrix, 0, 16 * sizeof (float));
+
+	matrix[0 * 4 + 0] = w;
+	matrix[1 * 4 + 1] = -h;
+
+	matrix[2 * 4 + 0] = -x;
+	matrix[2 * 4 + 1] = y;
+	matrix[2 * 4 + 2] = f / (f - n) - 1.0f;
+	matrix[2 * 4 + 3] = -1.0f;
+
+	matrix[3 * 4 + 2] = (n * f) / (f - n);
+}
+
 /*
 =============
 R_SetupMatrices
 =============
 */
+void R_SetupMatrices_VR (int eye)
+{
+	XrFovf fov = vr_state.views[eye].fov;
+	float leftTan = tanf(fov.angleLeft);
+	float rightTan = tanf(fov.angleRight);
+	float upTan = tanf(fov.angleUp);
+	float downTan = tanf(fov.angleDown);
+
+	GL_FrustumMatrix_VR (vulkan_globals.projection_matrix, leftTan, rightTan, upTan, downTan, 4.0f, gl_farclip.value);
+
+	float rotation_matrix[16];
+	RotationMatrix (vulkan_globals.view_matrix, -M_PI / 2.0f, 1.0f, 0.0f, 0.0f);
+	RotationMatrix (rotation_matrix, M_PI / 2.0f, 0.0f, 0.0f, 1.0f);
+	MatrixMultiply (vulkan_globals.view_matrix, rotation_matrix);
+
+	vec3_t eye_angles;
+	VectorCopy (r_refdef.viewangles, eye_angles);
+	RotationMatrix (rotation_matrix, DEG2RAD (-eye_angles[2]), 1.0f, 0.0f, 0.0f);
+	MatrixMultiply (vulkan_globals.view_matrix, rotation_matrix);
+	RotationMatrix (rotation_matrix, DEG2RAD (-eye_angles[0]), 0.0f, 1.0f, 0.0f);
+	MatrixMultiply (vulkan_globals.view_matrix, rotation_matrix);
+	RotationMatrix (rotation_matrix, DEG2RAD (-eye_angles[1]), 0.0f, 0.0f, 1.0f);
+	MatrixMultiply (vulkan_globals.view_matrix, rotation_matrix);
+
+	vec3_t eye_org;
+	VectorCopy (r_refdef.vieworg, eye_org);
+	float translation_matrix[16];
+	TranslationMatrix (translation_matrix, -eye_org[0], -eye_org[1], -eye_org[2]);
+	MatrixMultiply (vulkan_globals.view_matrix, translation_matrix);
+
+	memcpy (vulkan_globals.view_projection_matrix, vulkan_globals.projection_matrix, 16 * sizeof (float));
+	MatrixMultiply (vulkan_globals.view_projection_matrix, vulkan_globals.view_matrix);
+}
+
 static void R_SetupMatrices ()
 {
+	if (vr_enabled.value && vr_state.session_running)
+	{
+		R_SetupMatrices_VR (0);
+		return;
+	}
+
 	// Projection matrix
 	GL_FrustumMatrix (vulkan_globals.projection_matrix, DEG2RAD (r_fovx), DEG2RAD (r_fovy));
 
